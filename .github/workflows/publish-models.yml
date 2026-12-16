@@ -15,7 +15,7 @@ on:
     inputs:
       app_ref:
         description: "Branch, tag or commit of Chr0mX/Axiom-AI-Aimbot to take the publish tools from"
-        default: "main"
+        default: "models-revamp"   # TODO: change to "main" once the app repository has merged the publish tools
         required: true
       dry_run:
         description: "Only show the plan (nothing is created or uploaded)"
@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Chr0mX/Axiom-AI-Aimbot
-          ref: ${{ inputs.app_ref || 'main' }}
+          ref: ${{ inputs.app_ref || 'models-revamp' }}   # TODO: 'main' once merged
           path: app
           sparse-checkout-cone-mode: false
           sparse-checkout: |
