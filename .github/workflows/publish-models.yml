@@ -1,0 +1,73 @@
+name: Publish models
+
+# Builds manifest.json from Model/ and Model_Hud/ and uploads the models and the manifest to the `models` release,
+# which is where Axiom's Model Library reads them. Re-running is safe: only missing or changed files are uploaded,
+# and the manifest goes up last so the app never sees one that points at a file that is not there yet.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Model/**"
+      - "Model_Hud/**"
+      - ".github/workflows/publish-models.yml"
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: "Branch, tag or commit of Chr0mX/Axiom-AI-Aimbot to take the publish tools from"
+        default: "main"
+        required: true
+      dry_run:
+        description: "Only show the plan (nothing is created or uploaded)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write          # create the release and upload assets
+
+concurrency:
+  group: publish-models
+  cancel-in-progress: false  # never stop an upload half way
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the models
+        uses: actions/checkout@v4
+
+      # The tools live in the app repository (one copy, so the manifest is validated by the app's own parser).
+      - name: Check out the publish tools
+        uses: actions/checkout@v4
+        with:
+          repository: Chr0mX/Axiom-AI-Aimbot
+          ref: ${{ inputs.app_ref || 'main' }}
+          path: app
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/make_model_manifest.py
+            /tools/publish_models.py
+            /src/version.py
+            /src/core/__init__.py
+            /src/core/model_catalog.py
+            /src/core/paths.py
+            /src/core/version_utils.py
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Optional: lets the manifest carry each model's input size, precision and class names.
+      - name: Install onnx
+        run: python -m pip install --disable-pip-version-check onnx
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          python app/tools/publish_models.py \
+            --root "$GITHUB_WORKSPACE" \
+            --repo "$GITHUB_REPOSITORY" \
+            $DRY_RUN
